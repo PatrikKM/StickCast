@@ -813,8 +813,10 @@ public partial class MainWindow
                     var ext = isHls ? ".ts" : ".mp4";
                     var mime = isHls ? "video/mp2t" : "video/mp4";
                     var proxyUrl = _server.GetProxyUrl(playUrl, local, mime, ext);
-                    string? subUrl = subPath != null ? _server.GetUrl(subPath, local) : null;
-                    _server.RegisterSubtitleForMedia(proxyUrl, subUrl);
+                    string? subUrl = subPath != null
+                        ? (r.IsLocalMonitor ? subPath : _server.GetUrl(subPath, local))
+                        : null;
+                    _server.RegisterSubtitleForMedia(proxyUrl, r.IsLocalMonitor ? null : subUrl);
                     Log($"Lokální DLNA proxy → {proxyUrl}" + (subUrl != null ? $" (+ titulky {subUrl})" : ""));
                     try
                     {

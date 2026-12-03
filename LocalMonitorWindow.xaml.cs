@@ -106,11 +106,24 @@ public partial class LocalMonitorWindow : Window
             _pendingSubtitlePath = null;
             if (!string.IsNullOrWhiteSpace(sub) && File.Exists(sub))
             {
-                _ = Task.Run(() =>
+                _ = Task.Run(async () =>
                 {
                     try
                     {
-                        _mediaPlayer.AddSlave(MediaSlaveType.Subtitle, new Uri(sub).AbsoluteUri, true);
+                        var subUri = new Uri(sub).AbsoluteUri;
+                        _mediaPlayer.AddSlave(MediaSlaveType.Subtitle, subUri, true);
+                        await Task.Delay(250);
+                        if (_mediaPlayer.Spu < 0 && _mediaPlayer.SpuCount > 0)
+                        {
+                            foreach (var desc in _mediaPlayer.SpuDescription)
+                            {
+                                if (desc.Id >= 0)
+                                {
+                                    _mediaPlayer.SetSpu(desc.Id);
+                                    break;
+                                }
+                            }
+                        }
                     }
                     catch { }
                 });
@@ -256,6 +269,8 @@ public partial class LocalMonitorWindow : Window
             var media = new Media(_libVlc, mrl);
             if (!string.IsNullOrWhiteSpace(localSubPath) && File.Exists(localSubPath))
             {
+                var subUri = new Uri(localSubPath).AbsoluteUri;
+                media.AddSlave(MediaSlaveType.Subtitle, 4, subUri);
                 media.AddOption($":sub-file={localSubPath}");
                 media.AddOption(":sub-track=0");
             }

@@ -23,10 +23,18 @@ internal static class HttpClients
     };
 
     /// <summary>Client for subtitle downloads and translation API calls.</summary>
-    public static HttpClient ShortFetch { get; } = new(CreateHandler(TimeSpan.FromSeconds(8)))
+    public static HttpClient ShortFetch { get; } = CreateShortFetchClient();
+
+    private static HttpClient CreateShortFetchClient()
     {
-        Timeout = TimeSpan.FromSeconds(15),
-    };
+        var c = new HttpClient(CreateHandler(TimeSpan.FromSeconds(8)))
+        {
+            Timeout = TimeSpan.FromSeconds(15),
+        };
+        c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        return c;
+    }
 
     /// <summary>Streaming client with infinite request timeout for HTTP proxy transfers and large tool downloads.</summary>
     public static HttpClient LongTransfer { get; } = new(CreateHandler(TimeSpan.FromSeconds(10), autoDecompress: false))
