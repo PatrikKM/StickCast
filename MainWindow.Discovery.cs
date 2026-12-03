@@ -43,6 +43,7 @@ public partial class MainWindow
     private async Task StartupAsync()
     {
         PopulateLocalMonitorDevices();
+        _ = SafeAsync(UpdateYtDlpOnStartupAsync, quiet: true);
 
         if (!string.IsNullOrEmpty(_settings.LastLocation))
         {
@@ -60,6 +61,16 @@ public partial class MainWindow
         await DiscoverAsync(null);
         await SafeAsync(RefreshWifiStatusAsync, quiet: true);
         await SafeAsync(RefreshAudioDevicesAsync, quiet: true);
+    }
+
+    private async Task UpdateYtDlpOnStartupAsync()
+    {
+        var ytdlp = YtDlp.Find();
+        if (ytdlp == null) return;
+
+        var msg = await YtDlp.UpdateAsync(ytdlp, _cts.Token);
+        if (!string.IsNullOrWhiteSpace(msg))
+            Log($"yt-dlp kontrola aktualizace: {msg}");
     }
 
     private async Task DiscoverAsync(IPAddress? unicast)

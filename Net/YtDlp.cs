@@ -29,6 +29,47 @@ internal static class YtDlp
 
     public static string? Find() => ToolDownloader.FindTool("yt-dlp.exe");
 
+    public static async Task<string?> UpdateAsync(string exe, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
+            return null;
+
+        var psi = new ProcessStartInfo(exe)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        psi.ArgumentList.Add("-U");
+
+        using var p = Process.Start(psi);
+        if (p == null) return null;
+
+        var outTask = p.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var errTask = p.StandardError.ReadToEndAsync(CancellationToken.None);
+
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+
+        try
+        {
+            await p.WaitForExitAsync(linkedCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            TryKillTree(p);
+            await ObserveStreamsAsync(outTask, errTask);
+            return null;
+        }
+
+        var output = (await outTask + "\n" + await errTask).Trim();
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return lines.Length > 0 ? lines[^1] : null;
+    }
+
     public static bool IsVideoPortal(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
@@ -69,7 +110,8 @@ internal static class YtDlp
         string? lastError = null;
         foreach (var candidateUrl in candidateUrls)
         {
-            foreach (var fmt in new string?[] { FormatSelector, "best[acodec!=none]/best", null })
+            // Try yt-dlp default quality first (null = no -f override), then explicit progressive/fallback selectors.
+            foreach (var fmt in new string?[] { null, FormatSelector, "best[vcodec!=none][acodec!=none]/best[acodec!=none]/best" })
             {
                 var (exitCode, stdout, stderr) = await RunDumpSingleJsonAsync(exe, candidateUrl, fmt, ct);
                 if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
@@ -486,8 +528,14 @@ internal static class YtDlp
 
     internal static string? ExtractDirectMediaUrl(JsonElement root)
     {
+        var vcodecRoot = GetJsonString(root, "vcodec") ?? "";
+        var acodecRoot = GetJsonString(root, "acodec") ?? "";
+        bool rootHasVideoAndAudio =
+            !string.IsNullOrEmpty(vcodecRoot) && !vcodecRoot.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrEmpty(acodecRoot) && !acodecRoot.Equals("none", StringComparison.OrdinalIgnoreCase);
+
         var direct = GetJsonString(root, "url");
-        if (IsDirectHttpStreamUrl(direct)) return direct;
+        if (rootHasVideoAndAudio && IsDirectHttpStreamUrl(direct)) return direct;
 
         if (root.TryGetProperty("requested_downloads", out var reqDl) &&
             reqDl.ValueKind == JsonValueKind.Array)
@@ -495,11 +543,17 @@ internal static class YtDlp
             foreach (var item in reqDl.EnumerateArray())
             {
                 var u = GetJsonString(item, "url");
-                if (IsDirectHttpStreamUrl(u)) return u;
+                var vc = GetJsonString(item, "vcodec") ?? "";
+                var ac = GetJsonString(item, "acodec") ?? "";
+                bool hasVA = !string.IsNullOrEmpty(vc) && !vc.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+                             !string.IsNullOrEmpty(ac) && !ac.Equals("none", StringComparison.OrdinalIgnoreCase);
+                if (hasVA && IsDirectHttpStreamUrl(u)) return u;
             }
         }
 
         string? bestProgressiveMp4 = null;
+        string? bestDirectVideoAndAudio = null;
+        string? bestAnyVideoAndAudio = null;
         string? bestHttpWithAudio = null;
         string? bestAny = null;
 
@@ -529,6 +583,10 @@ internal static class YtDlp
 
                 if (isDirectHttp && hasAudio && hasVideo && ext.Equals("mp4", StringComparison.OrdinalIgnoreCase))
                     bestProgressiveMp4 = u;
+                if (isDirectHttp && hasAudio && hasVideo)
+                    bestDirectVideoAndAudio = u;
+                if (hasAudio && hasVideo)
+                    bestAnyVideoAndAudio = u;
                 if (isDirectHttp && hasAudio)
                     bestHttpWithAudio = u;
                 if (hasAudio || hasVideo)
@@ -537,8 +595,11 @@ internal static class YtDlp
         }
 
         if (bestProgressiveMp4 != null) return bestProgressiveMp4;
-        if (bestHttpWithAudio != null) return bestHttpWithAudio;
+        if (bestDirectVideoAndAudio != null) return bestDirectVideoAndAudio;
+        if (bestAnyVideoAndAudio != null) return bestAnyVideoAndAudio;
 
+        if (IsDirectHttpStreamUrl(direct)) return direct;
+        if (bestHttpWithAudio != null) return bestHttpWithAudio;
         if (IsPlayableStreamUrl(direct)) return direct;
 
         if (root.TryGetProperty("requested_formats", out var reqFmt) &&
