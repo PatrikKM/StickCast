@@ -34,6 +34,7 @@ public partial class LocalMonitorWindow : Window
     private string _lastTitle = "";
     private string _lastMime = "video/mp4";
     private string? _lastSubtitleUrl;
+    private string? _pendingSubtitlePath;
     private int _volume = 80;
     private bool _muted;
     private bool _isFullscreen;
@@ -101,6 +102,19 @@ public partial class LocalMonitorWindow : Window
         {
             long len = _mediaPlayer.Length;
             if (len > 0) _duration = TimeSpan.FromMilliseconds(len);
+            var sub = _pendingSubtitlePath;
+            _pendingSubtitlePath = null;
+            if (!string.IsNullOrWhiteSpace(sub) && File.Exists(sub))
+            {
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        _mediaPlayer.AddSlave(MediaSlaveType.Subtitle, new Uri(sub).AbsoluteUri, true);
+                    }
+                    catch { }
+                });
+            }
             SetState("PLAYING", notifyHost: true);
         });
         _mediaPlayer.Paused += (_, _) => Dispatcher.BeginInvoke(() => SetState("PAUSED_PLAYBACK", notifyHost: true));
@@ -232,6 +246,7 @@ public partial class LocalMonitorWindow : Window
         UpdateTimelineUi(TimeSpan.Zero, TimeSpan.Zero);
 
         var localSubPath = await ResolveLocalSubtitleFileAsync(subtitleUrl);
+        _pendingSubtitlePath = localSubPath;
 
         await Task.Run(() =>
         {
@@ -240,7 +255,10 @@ public partial class LocalMonitorWindow : Window
             var mrl = new Uri(url, UriKind.Absolute);
             var media = new Media(_libVlc, mrl);
             if (!string.IsNullOrWhiteSpace(localSubPath) && File.Exists(localSubPath))
+            {
                 media.AddOption($":sub-file={localSubPath}");
+                media.AddOption(":sub-track=0");
+            }
             _currentMedia = media;
             _mediaPlayer.Volume = _volume;
             _mediaPlayer.Mute = _muted;
