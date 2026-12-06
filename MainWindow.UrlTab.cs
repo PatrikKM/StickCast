@@ -155,15 +155,23 @@ public partial class MainWindow
     private void OpenBoxInChrome_Click(object sender, RoutedEventArgs e)
     {
         var box = UrlBox.Text.Trim();
+        if (YtResultsPanel.Visibility == Visibility.Visible &&
+            YtResultsList.SelectedItem is YtSearchResult yt &&
+            !string.Equals(box, yt.Url, StringComparison.OrdinalIgnoreCase))
+        {
+            UrlBox.Text = yt.Url;
+            OpenInChrome(yt.Url, yt.Title);
+            return;
+        }
         if (box.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             box.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
             OpenInChrome(box);
             return;
         }
-        if (YtResultsList.SelectedItem is YtSearchResult yt)
+        if (YtResultsList.SelectedItem is YtSearchResult ytSel)
         {
-            OpenInChrome(yt.Url, yt.Title);
+            OpenInChrome(ytSel.Url, ytSel.Title);
             return;
         }
         if (UrlSubTabs.SelectedIndex == 1 && FavoritesList.SelectedItem is UrlEntry fav)
@@ -225,8 +233,11 @@ public partial class MainWindow
             var chromeExe = FindChromeExecutable();
             if (chromeExe != null)
             {
-                var psi = new ProcessStartInfo(chromeExe) { UseShellExecute = false };
-                psi.ArgumentList.Add(clean);
+                var psi = new ProcessStartInfo(chromeExe)
+                {
+                    Arguments = $"\"{clean}\"",
+                    UseShellExecute = true,
+                };
                 Process.Start(psi);
                 SetStatus($"🌐 Otevřeno v Google Chrome: {title ?? clean}");
             }
@@ -802,7 +813,7 @@ public partial class MainWindow
                 var local = NetUtil.GetLocalIpFor(host);
 
                 bool burnSubs = !r.IsLocalMonitor && BurnSubtitlesCheck.IsChecked == true && subPath != null;
-                bool useTranscode = (isHls || TranscodeCheck.IsChecked == true || burnSubs) && ScreenStream.IsFfmpegAvailable();
+                bool useTranscode = !r.IsLocalMonitor && (isHls || TranscodeCheck.IsChecked == true || burnSubs) && ScreenStream.IsFfmpegAvailable();
 
                 if (useTranscode)
                 {

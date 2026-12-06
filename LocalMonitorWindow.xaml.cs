@@ -34,7 +34,7 @@ public partial class LocalMonitorWindow : Window
     private string _lastTitle = "";
     private string _lastMime = "video/mp4";
     private string? _lastSubtitleUrl;
-    private string? _pendingSubtitlePath;
+    private bool _hasPendingSubtitles;
     private int _volume = 80;
     private bool _muted;
     private bool _isFullscreen;
@@ -61,7 +61,11 @@ public partial class LocalMonitorWindow : Window
     {
         if (!_vlcCoreInitialized)
         {
-            Core.Initialize();
+            var vlcDir = Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64");
+            if (Directory.Exists(vlcDir))
+                Core.Initialize(vlcDir);
+            else
+                Core.Initialize();
             _vlcCoreInitialized = true;
         }
 
@@ -102,17 +106,14 @@ public partial class LocalMonitorWindow : Window
         {
             long len = _mediaPlayer.Length;
             if (len > 0) _duration = TimeSpan.FromMilliseconds(len);
-            var sub = _pendingSubtitlePath;
-            _pendingSubtitlePath = null;
-            if (!string.IsNullOrWhiteSpace(sub) && File.Exists(sub))
+            if (_hasPendingSubtitles)
             {
+                _hasPendingSubtitles = false;
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        var subUri = new Uri(sub).AbsoluteUri;
-                        _mediaPlayer.AddSlave(MediaSlaveType.Subtitle, subUri, true);
-                        await Task.Delay(250);
+                        await Task.Delay(300);
                         if (_mediaPlayer.Spu < 0 && _mediaPlayer.SpuCount > 0)
                         {
                             foreach (var desc in _mediaPlayer.SpuDescription)
@@ -228,6 +229,7 @@ public partial class LocalMonitorWindow : Window
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
+        UpdateLayout();
 
         if (mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
@@ -259,7 +261,7 @@ public partial class LocalMonitorWindow : Window
         UpdateTimelineUi(TimeSpan.Zero, TimeSpan.Zero);
 
         var localSubPath = await ResolveLocalSubtitleFileAsync(subtitleUrl);
-        _pendingSubtitlePath = localSubPath;
+        _hasPendingSubtitles = !string.IsNullOrWhiteSpace(localSubPath) && File.Exists(localSubPath);
 
         await Task.Run(() =>
         {
@@ -267,11 +269,10 @@ public partial class LocalMonitorWindow : Window
             _currentMedia?.Dispose();
             var mrl = new Uri(url, UriKind.Absolute);
             var media = new Media(_libVlc, mrl);
-            if (!string.IsNullOrWhiteSpace(localSubPath) && File.Exists(localSubPath))
+            if (_hasPendingSubtitles)
             {
-                var subUri = new Uri(localSubPath).AbsoluteUri;
+                var subUri = new Uri(localSubPath!).AbsoluteUri;
                 media.AddSlave(MediaSlaveType.Subtitle, 4, subUri);
-                media.AddOption($":sub-file={localSubPath}");
                 media.AddOption(":sub-track=0");
             }
             _currentMedia = media;
