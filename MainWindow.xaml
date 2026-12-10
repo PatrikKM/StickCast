@@ -1,7 +1,7 @@
 <Window x:Class="StickCast.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="StickCast – ovladač pro WiFi Display stick" Height="720" Width="980" MinWidth="680" MinHeight="520"
+        Title="StickCast – ovladač pro WiFi Display stick" Height="750" Width="1040" MinWidth="760" MinHeight="560"
         Background="{DynamicResource VlcBgDark}" Foreground="{DynamicResource VlcTextPrimary}" FontFamily="Segoe UI" FontSize="13" AllowDrop="True"
         DragOver="Window_DragOver" Drop="Window_Drop" PreviewKeyDown="Window_PreviewKeyDown"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -15,23 +15,26 @@
         </Grid.RowDefinitions>
 
         <!-- ========== Device bar ========== -->
-        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="8,8,8,0">
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="8,8,8,0" Padding="12,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="140"/>
+                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="📺 Zařízení:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource VlcHeaderText}" Margin="0,0,8,0"/>
                 <ComboBox x:Name="DevicesCombo" Grid.Column="1" Margin="4" Padding="6,5" VerticalContentAlignment="Center"
                           SelectionChanged="DevicesCombo_SelectionChanged"/>
                 <Button x:Name="SearchButton" Grid.Column="2" Content="🔍 Hledat" Click="Search_Click"/>
-                <TextBlock Grid.Column="3" Text="nebo IP:" VerticalAlignment="Center" Margin="12,0,4,0" Foreground="{DynamicResource VlcTextMuted}"/>
+                <TextBlock Grid.Column="3" Text="nebo IP:" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource VlcTextMuted}"/>
                 <TextBox x:Name="ManualIpBox" Grid.Column="4" ToolTip="Např. 192.168.1.50 (IP sticku ve tvé síti)"/>
                 <Button Grid.Column="5" Content="Připojit" Style="{StaticResource Secondary}" Click="ManualConnect_Click"/>
+                <Button Grid.Column="6" Content="⏻ Ukončit" Style="{StaticResource Secondary}" Margin="8,4,2,4"
+                        Click="ExitApp_Click" ToolTip="Ukončit aplikaci StickCast (zastaví server i přehrávání)"/>
             </Grid>
         </Border>
 
@@ -51,25 +54,28 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="UrlBox" KeyDown="UrlBox_KeyDown"/>
-                            <Button Grid.Column="1" Content="▶ Přehrát na TV" Click="PlayUrl_Click"/>
-                            <Button Grid.Column="2" Content="🌐 Přehrát v Chrome" Style="{StaticResource Secondary}"
+                            <TextBox x:Name="UrlBox" KeyDown="UrlBox_KeyDown"
+                                     ToolTip="Zadej hledaný výraz pro YouTube / YT Music nebo přímou URL adresu"/>
+                            <Button Grid.Column="1" Content="✕ Vyčistit" Style="{StaticResource Secondary}" Padding="10,7"
+                                    Click="ClearUrlBox_Click" ToolTip="Vyčistit vyhledávací / URL pole"/>
+                            <Button Grid.Column="2" Content="▶ Přehrát na TV" Click="PlayUrl_Click"/>
+                            <Button Grid.Column="3" Content="🌐 Přehrát v Chrome" Style="{StaticResource Secondary}"
                                     Click="OpenBoxInChrome_Click" ToolTip="Spustit odkaz nebo vybrané video v prohlížeči Chrome (řeší ověření věku)"/>
-                            <Button Grid.Column="3" Content="📋 Vložit a přehrát" Style="{StaticResource Secondary}"
-                                    Click="PasteAndPlay_Click" ToolTip="Vložit odkaz ze schránky a rovnou přehrát"/>
-                            <Button Grid.Column="4" Content="📋 Zkopírovat URL" Style="{StaticResource Secondary}"
-                                    Click="CopyUrl_Click" ToolTip="Zkopírovat aktuální nebo vybranou URL do schránky"/>
-                            <Button Grid.Column="5" Content="⭐ Do oblíbených" Style="{StaticResource Secondary}"
-                                    Click="AddFavoriteFromBox_Click" ToolTip="Uložit aktuální nebo vybraný odkaz do oblíbených"/>
-                            <Button Grid.Column="6" Content="🔍 Hledat na YouTube" Style="{StaticResource Secondary}" Click="YtSearch_Click"/>
-                            <Button Grid.Column="7" Content="🎵 Hledat na YT Music" Style="{StaticResource Secondary}"
-                                    Click="YtMusicSearch_Click" ToolTip="Vyhledat skladby na YouTube Music"/>
                         </Grid>
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,2,0,2">
+                            <Button Content="🔍 Hledat na YouTube" Style="{StaticResource Secondary}" Click="YtSearch_Click"/>
+                            <Button Content="🎵 Hledat na YT Music" Style="{StaticResource Secondary}"
+                                    Click="YtMusicSearch_Click" ToolTip="Vyhledat skladby na YouTube Music"/>
+                            <Button Content="📋 Vložit a přehrát" Style="{StaticResource Secondary}"
+                                    Click="PasteAndPlay_Click" ToolTip="Vložit odkaz ze schránky a rovnou přehrát"/>
+                            <Button Content="📋 Zkopírovat URL" Style="{StaticResource Secondary}"
+                                    Click="CopyUrl_Click" ToolTip="Zkopírovat aktuální nebo vybranou URL do schránky"/>
+                            <Button Content="⭐ Do oblíbených" Style="{StaticResource Secondary}"
+                                    Click="AddFavoriteFromBox_Click" ToolTip="Uložit aktuální nebo vybraný odkaz do oblíbených"/>
+                            <Button Content="🗑 Vyčistit historii" Style="{StaticResource Secondary}"
+                                    Click="ClearHistory_Click" ToolTip="Vymazat celou historii přehrávání"/>
+                        </WrapPanel>
                         <WrapPanel DockPanel.Dock="Top" Margin="4,4,4,0">
                             <CheckBox x:Name="AutoCzechSubtitlesCheck" Content="💬 Automatické české titulky (normální i A.I.)"
                                       IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"

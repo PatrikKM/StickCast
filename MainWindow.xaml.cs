@@ -200,6 +200,12 @@ public partial class MainWindow : Window
         else ShowAndActivate();
     }
 
+    private void ExitApp_Click(object sender, RoutedEventArgs e)
+    {
+        _forceExit = true;
+        Close();
+    }
+
     private void ShowAndActivate()
     {
         Show();

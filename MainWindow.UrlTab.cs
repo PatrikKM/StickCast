@@ -12,6 +12,13 @@ public partial class MainWindow
 {
     private const int YtPageSize = 10;
 
+    private void ClearUrlBox_Click(object sender, RoutedEventArgs e)
+    {
+        UrlBox.Clear();
+        UrlBox.Focus();
+        SetStatus("Vyhledávací pole vyčištěno.");
+    }
+
     private async void PlayUrl_Click(object sender, RoutedEventArgs e) => await SafeAsync(async () =>
     {
         var box = UrlBox.Text.Trim();
@@ -376,6 +383,7 @@ public partial class MainWindow
     private void ClearHistory_Click(object sender, RoutedEventArgs e)
     {
         _history.Clear();
+        _settings.RecentUrls.Clear();
         SaveSettings();
         SetStatus("Historie vymazána.");
     }
